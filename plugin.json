@@ -1,0 +1,15 @@
+{
+  "name": "antigravity-status-pill",
+  "displayName": "Antigravity Status Pill",
+  "version": "1.0.0",
+  "description": "Lightweight Windows floating status pill for Google Antigravity. Tracks real-time thinking, tool calls, and parallel multi-window sessions via native hooks.",
+  "logo": "assets/logo.svg",
+  "author": "luminie",
+  "homepage": "https://github.com/luminie0429/antigravity-status-pill",
+  "repository": "https://github.com/luminie0429/antigravity-status-pill",
+  "suggestedPrompts": [
+    "帮我打开桌面状态悬浮胶囊",
+    "检查 Antigravity Status Pill 的状态监听是否正常",
+    "关闭桌面状态悬浮胶囊"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "antigravity-status-pill": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node scripts/hook-recorder.js",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/hook-recorder.js",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node scripts/hook-recorder.js",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node scripts/hook-recorder.js",
+        "timeout": 5
+      }
+    ]
+  }
+}
