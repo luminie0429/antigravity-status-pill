@@ -2,9 +2,10 @@
 'use strict';
 
 /**
- * hook-recorder.js
- * Passive Antigravity lifecycle hook recorder for antigravity-status-pill.
- * Stores per-conversationId state in state.json so parallel windows never overwrite each other.
+ * hook-recorder_v3.js (Agent Pulse v1.6)
+ * Multi-session passive Antigravity lifecycle hook recorder.
+ * - Uses Stop.fullyIdle to distinguish "background tasks still running" from true completion.
+ * - Uses Stop.terminationReason to show USER_CANCELED / ERROR cleanly.
  */
 
 const fs = require('fs');
@@ -16,6 +17,7 @@ const STATE_FILE = path.join(STATE_DIR, 'state.json');
 
 const MAX_SESSIONS = 8;
 const ACTIVE_TTL_MS = 10 * 60 * 1000;
+const BG_TTL_MS = 20 * 60 * 1000;
 const DONE_TTL_MS = 5 * 60 * 1000;
 
 const TOOL_LABELS = {
@@ -114,19 +116,22 @@ function readStdin(timeoutMs = 1500) {
   });
 }
 
+function isRunningStatus(st) {
+  return st === 'thinking' || st === 'tool_done' || st === 'bg_running';
+}
+
 function pruneSessions(sessions, now) {
   const entries = Object.values(sessions).filter((s) => {
     if (!s || !s.conversationId) return false;
     const age = now - (s.updatedAtMs || 0);
-    if (s.status === 'thinking' || s.status === 'tool_done') {
-      return age <= ACTIVE_TTL_MS;
-    }
+    if (s.status === 'bg_running') return age <= BG_TTL_MS;
+    if (s.status === 'thinking' || s.status === 'tool_done') return age <= ACTIVE_TTL_MS;
     return age <= DONE_TTL_MS;
   });
 
   entries.sort((a, b) => {
-    const aActive = a.status === 'thinking' || a.status === 'tool_done' ? 1 : 0;
-    const bActive = b.status === 'thinking' || b.status === 'tool_done' ? 1 : 0;
+    const aActive = isRunningStatus(a.status) ? 1 : 0;
+    const bActive = isRunningStatus(b.status) ? 1 : 0;
     if (aActive !== bActive) return bActive - aActive;
     return (b.updatedAtMs || 0) - (a.updatedAtMs || 0);
   });
@@ -160,7 +165,8 @@ async function main() {
 
     if (event === 'PreInvocation') {
       const invNum = Number.isFinite(payload.invocationNum) ? payload.invocationNum : 0;
-      if (invNum === 0 || !prev.turnStartMs || prev.status === 'done' || prev.status === 'idle') {
+      const wasBg = prev.status === 'bg_running';
+      if (!wasBg && (invNum === 0 || !prev.turnStartMs || !isRunningStatus(prev.status))) {
         turnStartMs = now;
       }
       round = invNum + 1;
@@ -169,22 +175,36 @@ async function main() {
     } else if (event === 'PostToolUse') {
       const toolName = payload.toolCall && payload.toolCall.name ? payload.toolCall.name : '';
       const friendly = friendlyToolName(toolName);
-      if (!prev.turnStartMs || prev.status === 'done' || prev.status === 'idle') {
+      if (!prev.turnStartMs || !isRunningStatus(prev.status)) {
         turnStartMs = now;
       }
       lastTool = friendly;
       status = 'tool_done';
       label = `刚完成：${friendly}`;
     } else if (event === 'PostInvocation') {
-      if (prev.status !== 'done') {
+      if (isRunningStatus(prev.status)) {
         status = 'thinking';
         label = '整理结果中…';
       }
     } else if (event === 'Stop') {
       const elapsed = Math.max(1, Math.round((now - turnStartMs) / 1000));
-      status = 'done';
-      label = '已完成';
-      lastDurationSec = elapsed;
+      const reason = String(payload.terminationReason || '');
+      if (reason === 'USER_CANCELED') {
+        status = 'canceled';
+        label = '已手动终止';
+        lastDurationSec = elapsed;
+      } else if (reason === 'ERROR') {
+        status = 'error';
+        label = '执行异常';
+        lastDurationSec = elapsed;
+      } else if (payload.fullyIdle === false) {
+        status = 'bg_running';
+        label = '后台任务运行中…';
+      } else {
+        status = 'done';
+        label = '已完成';
+        lastDurationSec = elapsed;
+      }
     }
 
     doc.sessions[convId] = {
@@ -207,7 +227,7 @@ async function main() {
 
     writeStateAtomic(doc);
   } catch (_) {
-    // Always fail open so the agent loop is never interrupted
+    // Always fail open
   } finally {
     process.stdout.write('{}\n');
   }

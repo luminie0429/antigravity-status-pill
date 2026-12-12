@@ -27,8 +27,9 @@ When Antigravity is working on a long task — or when you switch away to read d
 | :--- | :--- | :--- |
 | **Blue (pulsing)** | Thinking / reasoning (with round count & live timer) | `正在思考中… 12s` / `思考中 (第3轮) 24s` |
 | **Amber (pulsing)** | Tool call just finished, continuing next step | `刚完成：网页搜索 9s` / `刚完成：读取文件 5s` |
-| **Green (solid)** | Turn completed (dims softly after 15s of idle) | `本轮已完成 耗时 18s` |
-| **Gray** | Idle / ready | `Antigravity 待命中` |
+| **Purple (pulsing)** | Background tasks still running (`fullyIdle: false`) | `后台任务运行中… 45s` |
+| **Green (solid)** | Turn fully completed (dims softly after 15s of idle) | `本轮已完成 耗时 18s` |
+| **Gray / Red** | Idle, manually canceled, or error | `Antigravity 待命中` / `已手动终止` / `执行异常` |
 
 *(Note: Current v1.0 pill labels are in Simplified Chinese; English/auto-locale UI support is planned and PRs are welcome!)*
 
@@ -98,6 +99,9 @@ antigravity-status-pill/
    v1.0 targets Windows 10 / 11 (`.NET WPF`). macOS contributions / PRs are very welcome!
 3. **Does it send any data over the internet?**
    No. Everything runs 100% locally with zero network requests. The local `state.json` only stores your workspace folder name and the first 9 characters of the latest prompt to label parallel sessions, and automatically prunes expired entries.
+4. **Why aren't cloud conversations (☁️) or manually cancelled turns tracked?**
+   - **Cloud conversations** execute remotely rather than on your local machine, so local `hooks.json` is not invoked.
+   - **Manually cancelled turns** abort before Antigravity fires the `Stop` hook. To handle this cleanly, the pill softens to a gray indicator after 2 minutes of inactivity, auto-clears after 3 minutes, and provides both a per-row `×` dismiss button on hover and a right-click **Reset to Idle** option.
 
 ---
 

@@ -1,7 +1,7 @@
 {
   "name": "antigravity-status-pill",
   "displayName": "Antigravity Status Pill",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Lightweight Windows floating status pill for Google Antigravity. Tracks real-time thinking, tool calls, and parallel multi-window sessions via native hooks.",
   "logo": "assets/logo.svg",
   "author": "luminie",

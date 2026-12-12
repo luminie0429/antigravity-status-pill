@@ -1,9 +1,10 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  Agent Pulse v1.4 - Dynamic Island multi-session floating status pill for Antigravity.
-  - Fixes WPF ShowDialog() exiting when auto-hidden on Windows startup before Antigravity opens.
-  - Uses Application.Run() with ExplicitShutdown so Hide()/Show() keeps background watcher alive.
+  Agent Pulse v1.6 - Dynamic Island multi-session floating status pill for Antigravity.
+  - Purple breathing dot for background tasks (Stop.fullyIdle === false) so interim updates never falsely show green "done".
+  - Supports USER_CANCELED (gray) & ERROR (coral red) states from Stop.terminationReason.
+  - 2-min soft timeout & 3-min auto-prune for stalled thinking turns; right-click reset + per-row "×" dismiss.
 #>
 
 Add-Type -AssemblyName PresentationFramework
@@ -107,7 +108,7 @@ $app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
             </StackPanel>
 
             <!-- Expanded Dynamic Island multi-session list -->
-            <StackPanel x:Name="ExpandedPanel" Orientation="Vertical" MinWidth="250" Visibility="Collapsed">
+            <StackPanel x:Name="ExpandedPanel" Orientation="Vertical" MinWidth="270" Visibility="Collapsed">
                 <Grid Margin="0,0,0,6">
                     <TextBlock x:Name="ExpandedHeader"
                                Text="并行会话"
@@ -124,11 +125,13 @@ $app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="20"/>
                     </Grid.ColumnDefinitions>
                     <Ellipse x:Name="RowDot0" Grid.Column="0" Width="7.5" Height="7.5" Fill="#60A5FA" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                     <TextBlock x:Name="RowTitle0" Grid.Column="1" Margin="0,0,8,0" Foreground="#F9FAFB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowStatus0" Grid.Column="2" Margin="0,0,10,0" Foreground="#D1D5DB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="11.5" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowTimer0" Grid.Column="3" Foreground="#9CA3AF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    <TextBlock x:Name="RowDismiss0" Grid.Column="4" Text="×" Margin="6,0,0,0" Foreground="#6B7280" FontSize="13" FontWeight="Bold" Cursor="Hand" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="移除此条记录"/>
                 </Grid>
 
                 <Grid x:Name="Row1" Margin="0,2,0,2" Visibility="Collapsed">
@@ -137,11 +140,13 @@ $app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="20"/>
                     </Grid.ColumnDefinitions>
                     <Ellipse x:Name="RowDot1" Grid.Column="0" Width="7.5" Height="7.5" Fill="#34D399" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                     <TextBlock x:Name="RowTitle1" Grid.Column="1" Margin="0,0,8,0" Foreground="#F9FAFB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowStatus1" Grid.Column="2" Margin="0,0,10,0" Foreground="#D1D5DB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="11.5" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowTimer1" Grid.Column="3" Foreground="#9CA3AF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    <TextBlock x:Name="RowDismiss1" Grid.Column="4" Text="×" Margin="6,0,0,0" Foreground="#6B7280" FontSize="13" FontWeight="Bold" Cursor="Hand" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="移除此条记录"/>
                 </Grid>
 
                 <Grid x:Name="Row2" Margin="0,2,0,2" Visibility="Collapsed">
@@ -150,11 +155,13 @@ $app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="20"/>
                     </Grid.ColumnDefinitions>
                     <Ellipse x:Name="RowDot2" Grid.Column="0" Width="7.5" Height="7.5" Fill="#FBBF24" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                     <TextBlock x:Name="RowTitle2" Grid.Column="1" Margin="0,0,8,0" Foreground="#F9FAFB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowStatus2" Grid.Column="2" Margin="0,0,10,0" Foreground="#D1D5DB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="11.5" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowTimer2" Grid.Column="3" Foreground="#9CA3AF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    <TextBlock x:Name="RowDismiss2" Grid.Column="4" Text="×" Margin="6,0,0,0" Foreground="#6B7280" FontSize="13" FontWeight="Bold" Cursor="Hand" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="移除此条记录"/>
                 </Grid>
 
                 <Grid x:Name="Row3" Margin="0,2,0,2" Visibility="Collapsed">
@@ -163,11 +170,13 @@ $app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="20"/>
                     </Grid.ColumnDefinitions>
                     <Ellipse x:Name="RowDot3" Grid.Column="0" Width="7.5" Height="7.5" Fill="#9CA3AF" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                     <TextBlock x:Name="RowTitle3" Grid.Column="1" Margin="0,0,8,0" Foreground="#F9FAFB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowStatus3" Grid.Column="2" Margin="0,0,10,0" Foreground="#D1D5DB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="11.5" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowTimer3" Grid.Column="3" Foreground="#9CA3AF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    <TextBlock x:Name="RowDismiss3" Grid.Column="4" Text="×" Margin="6,0,0,0" Foreground="#6B7280" FontSize="13" FontWeight="Bold" Cursor="Hand" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="移除此条记录"/>
                 </Grid>
 
                 <Grid x:Name="Row4" Margin="0,2,0,2" Visibility="Collapsed">
@@ -176,17 +185,21 @@ $app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="20"/>
                     </Grid.ColumnDefinitions>
                     <Ellipse x:Name="RowDot4" Grid.Column="0" Width="7.5" Height="7.5" Fill="#9CA3AF" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                     <TextBlock x:Name="RowTitle4" Grid.Column="1" Margin="0,0,8,0" Foreground="#F9FAFB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowStatus4" Grid.Column="2" Margin="0,0,10,0" Foreground="#D1D5DB" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="11.5" VerticalAlignment="Center"/>
                     <TextBlock x:Name="RowTimer4" Grid.Column="3" Foreground="#9CA3AF" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    <TextBlock x:Name="RowDismiss4" Grid.Column="4" Text="×" Margin="6,0,0,0" Foreground="#6B7280" FontSize="13" FontWeight="Bold" Cursor="Hand" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="移除此条记录"/>
                 </Grid>
             </StackPanel>
         </StackPanel>
 
         <Border.ContextMenu>
             <ContextMenu>
+                <MenuItem x:Name="MenuClearState" Header="清空当前状态（重置为待命）"/>
+                <Separator/>
                 <MenuItem x:Name="MenuPinExpand" Header="多开时始终展开列表" IsCheckable="True" IsChecked="False"/>
                 <MenuItem x:Name="MenuAutoHide" Header="仅在 Antigravity 运行时显示" IsCheckable="True" IsChecked="True"/>
                 <MenuItem x:Name="MenuTopmost" Header="保持窗口置顶" IsCheckable="True" IsChecked="True"/>
@@ -211,11 +224,12 @@ $countBadgeText = $window.FindName("CountBadgeText")
 $expandedPanel  = $window.FindName("ExpandedPanel")
 $expandedHeader = $window.FindName("ExpandedHeader")
 
-$menuPinExpand = $window.FindName("MenuPinExpand")
-$menuAutoHide  = $window.FindName("MenuAutoHide")
-$menuTop       = $window.FindName("MenuTopmost")
-$menuReset     = $window.FindName("MenuResetPos")
-$menuClose     = $window.FindName("MenuClose")
+$menuClearState = $window.FindName("MenuClearState")
+$menuPinExpand  = $window.FindName("MenuPinExpand")
+$menuAutoHide   = $window.FindName("MenuAutoHide")
+$menuTop        = $window.FindName("MenuTopmost")
+$menuReset      = $window.FindName("MenuResetPos")
+$menuClose      = $window.FindName("MenuClose")
 
 $dotSlots = @()
 for ($i = 0; $i -lt 4; $i++) {
@@ -226,30 +240,81 @@ for ($i = 0; $i -lt 4; $i++) {
     }
 }
 
-$rows = @()
-for ($i = 0; $i -lt 5; $i++) {
-    $rows += [PSCustomObject]@{
-        Grid   = $window.FindName("Row$i")
-        Dot    = $window.FindName("RowDot$i")
-        Title  = $window.FindName("RowTitle$i")
-        Status = $window.FindName("RowStatus$i")
-        Timer  = $window.FindName("RowTimer$i")
-    }
+$script:displayedSessionIds = @("", "", "", "", "")
+
+function Clear-AllSessions {
+    try {
+        $dir = Split-Path -Parent $stateFile
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        [System.IO.File]::WriteAllText($stateFile, '{"version":2,"updatedAtMs":0,"sessions":{}}', [System.Text.Encoding]::UTF8)
+    } catch {}
+}
+
+function Remove-SingleSession([string]$convId) {
+    if (-not $convId -or -not (Test-Path -LiteralPath $stateFile)) { return }
+    try {
+        $raw = [System.IO.File]::ReadAllText($stateFile, [System.Text.Encoding]::UTF8)
+        if ($raw.Trim().Length -eq 0) { return }
+        $doc = $raw | ConvertFrom-Json
+        if ($doc.version -eq 2 -and $null -ne $doc.sessions) {
+            $doc.sessions.PSObject.Properties.Remove($convId)
+            $json = $doc | ConvertTo-Json -Depth 6
+            [System.IO.File]::WriteAllText($stateFile, $json, [System.Text.Encoding]::UTF8)
+        } else {
+            Clear-AllSessions
+        }
+    } catch {}
 }
 
 $brushConverter = New-Object System.Windows.Media.BrushConverter
-$brushBlue  = $brushConverter.ConvertFromString("#60A5FA")
-$brushAmber = $brushConverter.ConvertFromString("#FBBF24")
-$brushGreen = $brushConverter.ConvertFromString("#34D399")
-$brushGray  = $brushConverter.ConvertFromString("#6B7280")
+$brushBlue   = $brushConverter.ConvertFromString("#60A5FA")
+$brushAmber  = $brushConverter.ConvertFromString("#FBBF24")
+$brushPurple = $brushConverter.ConvertFromString("#A78BFA")
+$brushGreen  = $brushConverter.ConvertFromString("#34D399")
+$brushRed    = $brushConverter.ConvertFromString("#F87171")
+$brushGray   = $brushConverter.ConvertFromString("#6B7280")
+$brushLight  = $brushConverter.ConvertFromString("#E5E7EB")
+
+$rows = @()
+for ($i = 0; $i -lt 5; $i++) {
+    $dismissEl = $window.FindName("RowDismiss$i")
+    $dismissEl.Tag = $i
+    $dismissEl.Add_MouseEnter({ param($s, $e); $s.Foreground = $brushLight })
+    $dismissEl.Add_MouseLeave({ param($s, $e); $s.Foreground = $brushGray })
+    $dismissEl.Add_MouseLeftButtonDown({
+        param($s, $e)
+        $e.Handled = $true
+        $idx = [int]$s.Tag
+        if ($idx -ge 0 -and $idx -lt $script:displayedSessionIds.Count) {
+            $cid = $script:displayedSessionIds[$idx]
+            if ($cid) { Remove-SingleSession $cid }
+        }
+    })
+    $rows += [PSCustomObject]@{
+        Grid    = $window.FindName("Row$i")
+        Dot     = $window.FindName("RowDot$i")
+        Title   = $window.FindName("RowTitle$i")
+        Status  = $window.FindName("RowStatus$i")
+        Timer   = $window.FindName("RowTimer$i")
+        Dismiss = $dismissEl
+    }
+}
 
 function Get-StatusBrush([string]$status) {
     switch ($status) {
-        "thinking"  { return $brushBlue }
-        "tool_done" { return $brushAmber }
-        "done"      { return $brushGreen }
-        default     { return $brushGray }
+        "thinking"   { return $brushBlue }
+        "tool_done"  { return $brushAmber }
+        "bg_running" { return $brushPurple }
+        "done"       { return $brushGreen }
+        "error"      { return $brushRed }
+        "canceled"   { return $brushGray }
+        "stale"      { return $brushGray }
+        default      { return $brushGray }
     }
+}
+
+function Test-ActiveStatus([string]$status) {
+    return ($status -eq "thinking" -or $status -eq "tool_done" -or $status -eq "bg_running")
 }
 
 $script:anchorRight  = 0.0
@@ -315,6 +380,7 @@ $window.Add_SizeChanged({
 })
 
 $pillBorder.Add_MouseLeftButtonDown({
+    if ($_.Handled) { return }
     if ($_.ButtonState -eq [System.Windows.Input.MouseButtonState]::Pressed) {
         $script:isDragging = $true
         try {
@@ -339,6 +405,10 @@ $window.Add_MouseLeave({
     if (-not [bool]$menuPinExpand.IsChecked) {
         $script:collapseCountdown = 2
     }
+})
+
+$menuClearState.Add_Click({
+    Clear-AllSessions
 })
 
 $menuAutoHide.Add_Click({
@@ -386,9 +456,8 @@ function Load-Sessions([int64]$nowMs) {
             if ($null -eq $s) { continue }
             $ageSec = [int][Math]::Floor(($nowMs - [int64]$s.updatedAtMs) / 1000)
             $st = [string]$s.status
-            if (($st -eq "thinking" -or $st -eq "tool_done") -and $ageSec -gt 600) {
-                continue
-            }
+            if ($st -eq "bg_running" -and $ageSec -gt 900) { continue }
+            if (($st -eq "thinking" -or $st -eq "tool_done") -and $ageSec -gt 180) { continue }
             $list += $s
         }
     } elseif ($doc.status) {
@@ -396,14 +465,14 @@ function Load-Sessions([int64]$nowMs) {
     }
 
     $sorted = $list | Sort-Object -Property @{
-        Expression = { if ($_.status -eq "thinking" -or $_.status -eq "tool_done") { 0 } else { 1 } }
+        Expression = { if (Test-ActiveStatus ([string]$_.status)) { 0 } else { 1 } }
     }, @{
         Expression = { -[int64]$_.updatedAtMs }
     }
 
-    $active = @($sorted | Where-Object { $_.status -eq "thinking" -or $_.status -eq "tool_done" })
+    $active = @($sorted | Where-Object { Test-ActiveStatus ([string]$_.status) })
     $recentDone = @($sorted | Where-Object {
-        $_.status -eq "done" -and ([int][Math]::Floor(($nowMs - [int64]$_.updatedAtMs) / 1000) -le 90)
+        (-not (Test-ActiveStatus ([string]$_.status))) -and ([int][Math]::Floor(($nowMs - [int64]$_.updatedAtMs) / 1000) -le 90)
     })
 
     if ($active.Count -gt 0) {
@@ -496,7 +565,7 @@ $timer.Add_Tick({
     }
 
     $titles = Resolve-DisplayTitles $sessions
-    $activeCount = @($sessions | Where-Object { $_.status -eq "thinking" -or $_.status -eq "tool_done" }).Count
+    $activeCount = @($sessions | Where-Object { Test-ActiveStatus ([string]$_.status) }).Count
 
     $wantExpanded = $false
     if ($count -gt 1) {
@@ -518,20 +587,29 @@ $timer.Add_Tick({
         for ($i = 0; $i -lt 5; $i++) {
             if ($i -lt $count) {
                 $s = $sessions[$i]
+                $script:displayedSessionIds[$i] = [string]$s.conversationId
                 $st = [string]$s.status
+                $ageSec = [int][Math]::Floor(($nowMs - [int64]$s.updatedAtMs) / 1000)
+                $isStale = (($st -eq "thinking" -or $st -eq "tool_done") -and $ageSec -ge 120)
+
                 $rows[$i].Grid.Visibility = [System.Windows.Visibility]::Visible
-                $rows[$i].Dot.Fill        = Get-StatusBrush $st
+                $rows[$i].Dot.Fill        = Get-StatusBrush $(if ($isStale) { "stale" } else { $st })
                 $rows[$i].Title.Text      = $titles[$i]
-                if ($st -eq "thinking" -or $st -eq "tool_done") {
+                if ($isStale) {
+                    $elapsed = [int][Math]::Floor(($nowMs - [int64]$s.turnStartMs) / 1000)
+                    $rows[$i].Status.Text = "耗时较久 / 或已终止"
+                    $rows[$i].Timer.Text  = Format-Elapsed $elapsed
+                } elseif (Test-ActiveStatus $st) {
                     $elapsed = [int][Math]::Floor(($nowMs - [int64]$s.turnStartMs) / 1000)
                     $rows[$i].Status.Text = if ($s.label) { [string]$s.label } else { "处理中…" }
                     $rows[$i].Timer.Text  = Format-Elapsed $elapsed
                 } else {
                     $dur = if ($s.lastDurationSec) { [int]$s.lastDurationSec } else { 0 }
-                    $rows[$i].Status.Text = "已完成"
+                    $rows[$i].Status.Text = if ($s.label) { [string]$s.label } else { "已完成" }
                     $rows[$i].Timer.Text  = if ($dur -gt 0) { Format-Elapsed $dur } else { "" }
                 }
             } else {
+                $script:displayedSessionIds[$i] = ""
                 $rows[$i].Grid.Visibility = [System.Windows.Visibility]::Collapsed
             }
         }
@@ -546,11 +624,13 @@ $timer.Add_Tick({
             if ($i -lt $dotCount) {
                 $s = $sessions[$i]
                 $st = [string]$s.status
-                $b = Get-StatusBrush $st
+                $ageSec = [int][Math]::Floor(($nowMs - [int64]$s.updatedAtMs) / 1000)
+                $isStale = (($st -eq "thinking" -or $st -eq "tool_done") -and $ageSec -ge 120)
+                $b = Get-StatusBrush $(if ($isStale) { "stale" } else { $st })
                 $dotSlots[$i].Slot.Visibility = [System.Windows.Visibility]::Visible
                 $dotSlots[$i].Dot.Fill        = $b
                 $dotSlots[$i].Halo.Fill       = $b
-                $dotSlots[$i].Halo.Opacity    = if ($st -eq "thinking" -or $st -eq "tool_done") { $wave } else { 0.16 }
+                $dotSlots[$i].Halo.Opacity    = if ((-not $isStale) -and (Test-ActiveStatus $st)) { $wave } else { 0.14 }
             } else {
                 $dotSlots[$i].Slot.Visibility = [System.Windows.Visibility]::Collapsed
             }
@@ -559,8 +639,15 @@ $timer.Add_Tick({
         $primary = $sessions[0]
         $pStatus = [string]$primary.status
         $pTitle  = $titles[0]
+        $pAgeSec = [int][Math]::Floor(($nowMs - [int64]$primary.updatedAtMs) / 1000)
+        $pStale  = (($pStatus -eq "thinking" -or $pStatus -eq "tool_done") -and $pAgeSec -ge 120)
 
-        if ($pStatus -eq "thinking" -or $pStatus -eq "tool_done") {
+        if ($pStale) {
+            $elapsed = [int][Math]::Floor(($nowMs - [int64]$primary.turnStartMs) / 1000)
+            $summaryStatus.Text = if ($count -gt 1) { "$pTitle · 耗时较久 / 或已终止" } else { "耗时较久 / 或已终止" }
+            $summaryTimer.Text  = Format-Elapsed $elapsed
+            if (-not $window.IsMouseOver) { $window.Opacity = 0.82 }
+        } elseif (Test-ActiveStatus $pStatus) {
             $elapsed = [int][Math]::Floor(($nowMs - [int64]$primary.turnStartMs) / 1000)
             $pLabel  = if ($primary.label) { [string]$primary.label } else { "正在思考中…" }
             $summaryStatus.Text = if ($count -gt 1) { "$pTitle · $pLabel" } else { $pLabel }
@@ -568,11 +655,11 @@ $timer.Add_Tick({
             $window.Opacity     = 1.0
         } else {
             $dur = if ($primary.lastDurationSec) { [int]$primary.lastDurationSec } else { 0 }
-            $sinceSec = [int][Math]::Floor(($nowMs - [int64]$primary.updatedAtMs) / 1000)
-            $summaryStatus.Text = if ($count -gt 1) { "$pTitle · 已完成" } else { "本轮已完成" }
+            $endLabel = if ($pStatus -eq "canceled") { "已手动终止" } elseif ($pStatus -eq "error") { "执行异常" } else { "本轮已完成" }
+            $summaryStatus.Text = if ($count -gt 1) { "$pTitle · $endLabel" } else { $endLabel }
             $summaryTimer.Text  = if ($dur -gt 0) { "耗时 $(Format-Elapsed $dur)" } else { "" }
             if (-not $window.IsMouseOver) {
-                $window.Opacity = if ($sinceSec -gt 15) { 0.78 } else { 0.96 }
+                $window.Opacity = if ($pAgeSec -gt 15) { 0.78 } else { 0.96 }
             }
         }
 
