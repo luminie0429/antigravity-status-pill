@@ -1,10 +1,9 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  Antigravity Status Pill - Dynamic Island multi-session floating status pill for Windows.
-  - Collapsed: single sleek pill with multi-dot indicators for parallel sessions.
-  - Hover: expands upward into a compact per-session card with independent live timers.
-  - Auto-shows when Antigravity is running, auto-hides when Antigravity exits.
+  Agent Pulse v1.4 - Dynamic Island multi-session floating status pill for Antigravity.
+  - Fixes WPF ShowDialog() exiting when auto-hidden on Windows startup before Antigravity opens.
+  - Uses Application.Run() with ExplicitShutdown so Hide()/Show() keeps background watcher alive.
 #>
 
 Add-Type -AssemblyName PresentationFramework
@@ -28,6 +27,9 @@ if (-not $createdNew) {
 }
 
 $stateFile = Join-Path $env:USERPROFILE ".gemini\config\plugins\antigravity-status-pill\state.json"
+
+$app = New-Object System.Windows.Application
+$app.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
 
 [xml]$xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -279,6 +281,21 @@ function Set-BottomRightPosition {
     Apply-AnchorPosition
 }
 
+function Show-PillWindow {
+    if (-not $window.IsVisible) {
+        $window.Show()
+    }
+    if (-not $script:anchorReady) {
+        Set-BottomRightPosition
+    } else {
+        Apply-AnchorPosition
+    }
+    $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
+    if ($hwnd -ne [IntPtr]::Zero) {
+        [AntigravityStatusPillWin32]::ShowWindow($hwnd, 4) | Out-Null
+    }
+}
+
 function Test-AntigravityRunning {
     $procs = Get-Process -Name "Antigravity" -ErrorAction SilentlyContinue
     return ($null -ne $procs -and @($procs).Count -gt 0)
@@ -291,12 +308,6 @@ $script:collapseCountdown = 0
 
 $window.Add_Loaded({
     Set-BottomRightPosition
-    $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
-    if ($script:isAgyRunning -or -not [bool]$menuAutoHide.IsChecked) {
-        [AntigravityStatusPillWin32]::ShowWindow($hwnd, 4) | Out-Null
-    } else {
-        $window.Visibility = [System.Windows.Visibility]::Hidden
-    }
 })
 
 $window.Add_SizeChanged({
@@ -332,7 +343,7 @@ $window.Add_MouseLeave({
 
 $menuAutoHide.Add_Click({
     if (-not [bool]$menuAutoHide.IsChecked) {
-        $window.Visibility = [System.Windows.Visibility]::Visible
+        Show-PillWindow
     }
 })
 
@@ -444,21 +455,19 @@ $timer.Add_Tick({
         $script:isAgyRunning = Test-AntigravityRunning
         if ([bool]$menuAutoHide.IsChecked) {
             if ($script:isAgyRunning) {
-                if ($window.Visibility -ne [System.Windows.Visibility]::Visible) {
-                    $window.Visibility = [System.Windows.Visibility]::Visible
-                    $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
-                    [AntigravityStatusPillWin32]::ShowWindow($hwnd, 4) | Out-Null
+                if (-not $window.IsVisible) {
+                    Show-PillWindow
                 }
             } else {
-                if ($window.Visibility -ne [System.Windows.Visibility]::Hidden) {
-                    $window.Visibility = [System.Windows.Visibility]::Hidden
+                if ($window.IsVisible) {
+                    $window.Hide()
                 }
                 return
             }
         }
     }
 
-    if ($window.Visibility -ne [System.Windows.Visibility]::Visible) {
+    if (-not $window.IsVisible) {
         return
     }
 
@@ -580,7 +589,12 @@ $window.Add_Closed({
     $timer.Stop()
     try { $mutex.ReleaseMutex() } catch {}
     $mutex.Dispose()
+    $app.Shutdown()
 })
 
+if ($script:isAgyRunning -or -not [bool]$menuAutoHide.IsChecked) {
+    Show-PillWindow
+}
+
 $timer.Start()
-[void]$window.ShowDialog()
+[void]$app.Run()
