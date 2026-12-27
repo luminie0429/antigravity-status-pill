@@ -16,6 +16,7 @@ When Antigravity is working on a long task — or when you switch away to read d
 - **Dynamic Island multi-session view**:
   - **Single session**: Compact dark-glass floating pill with a breathing status dot and live elapsed timer.
   - **Multiple parallel windows**: Tracks each session independently by `conversationId` without overwriting. Collapsed mode shows multiple status dots side by side plus a `+N` badge; **hovering** smoothly expands upward into a per-session list with workspace/prompt labels and independent timers, collapsing back when your cursor leaves.
+- **System Tray icon & one-click recall**: Adds a custom anti-aliased pill icon to the Windows System Tray whose indicator dot syncs with the live session state. **Left-click** the tray icon anytime to instantly recall and reset the pill back to the desktop bottom-right corner with a subtle border flash; **right-click** for quick actions.
 - **Auto-show & auto-hide with Antigravity**: Runs silently on Windows startup, appears automatically within 1–2 seconds when Antigravity launches, and hides itself when Antigravity exits.
 - **Zero external dependencies & 100% local**: Powered by built-in Windows PowerShell (`.NET WPF`) and Node.js ≥ 18. No `npm install`, no network requests.
 
@@ -57,7 +58,7 @@ Please download https://github.com/luminie0429/antigravity-status-pill locally, 
 
 ## Controls & Uninstall
 
-- **Move**: Drag anywhere with the left mouse button (the anchor updates automatically so hover-expansion always grows upward).
+- **Move & Recall**: Drag anywhere with the left mouse button (the anchor updates automatically so hover-expansion always grows upward). If you moved the pill out of the way and lost track of it, **left-click the System Tray icon** to bring it straight back to the bottom-right corner.
 - **Right-click menu**:
   - Pin expanded multi-session list (`多开时始终展开列表`)
   - Show only while Antigravity is running (`仅在 Antigravity 运行时显示`, enabled by default)
