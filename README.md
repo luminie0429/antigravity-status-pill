@@ -109,3 +109,13 @@ antigravity-status-pill/
 ## License
 
 MIT © 2026 [luminie](https://github.com/luminie0429)
+---
+
+<p align="right">
+  <a href="https://github.com/luminie0429">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./assets/luminie-lockup-dark.svg" />
+      <img alt="luminie" src="./assets/luminie-lockup-light.svg" height="18" />
+    </picture>
+  </a>
+</p>
